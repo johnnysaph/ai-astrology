@@ -3,6 +3,7 @@ from jhora.horoscope.chart.charts import (
     divisional_chart_functions,
     divisional_positions_from_rasi_positions,
 )
+from jhora.horoscope.chart.house import chara_karakas
 #import jhora.const as const
 #import jhora.panchanga.drik as drik
 #from jhora.panchanga.drik import Place
@@ -502,6 +503,19 @@ class AstroChart:
     def get_ayanamsa(self):
         return self.vhd.get_ayanamsa()
 
+    def build_chara_karakas(self) -> dict[str, str]:
+        """Определяет восемь чара-карак по положениям в Раши."""
+        planet_ids = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", NORTH_NODE)
+        positions = [["L", (0, 0.0)]]  # PyJHora ожидает асцендент в первой строке.
+        for index, planet_id in enumerate(planet_ids):
+            planet = self.chart.getObject(planet_id)
+            positions.append([index, (int(planet.lon // 30), planet.signlon)])
+
+        roles = ("Атмакарака", "Аматьякарака", "Бхратрикарака", "Матрикарака",
+                 "Питрикарака", "Путракарака", "Гнатикарака", "Даракарака")
+        names = [planet_map[planet_id] for planet_id in planet_ids[:-1]] + ["Раху"]
+        return {names[index]: role for index, role in zip(chara_karakas(positions), roles)}
+
     def build_rasi_chart(self, filter_main=True):
         df = pd.DataFrame(self.planets_data)
 
@@ -715,16 +729,18 @@ class AstroChart:
         divisional_positions = divisional_positions_from_rasi_positions(
             positions, divisional_chart_factor=division, chart_method=chart_method
         )
+        nakshatras = tuple(nakshatra_map.values())
         chart = pd.DataFrame(
             [
                 {
                     "Планета": planet,
                     "Знак": rasi_order[sign],
                     "Градусы": self.decimal_to_dms(longitude),
+                    "Накшатра": nakshatras[int(((sign * 30 + longitude) % 360) * 27 / 360)],
                 }
                 for planet, (sign, longitude) in divisional_positions
             ],
-            columns=["Планета", "Знак", "Градусы"],
+            columns=["Планета", "Знак", "Градусы", "Накшатра"],
         )
         chart["Абр"] = chart["Планета"].map(planet_abbr)
         chart["Управитель"] = chart["Знак"].map(sign_lords)

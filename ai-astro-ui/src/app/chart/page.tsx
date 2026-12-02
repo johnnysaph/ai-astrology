@@ -10,6 +10,7 @@ import {
   Table,
   TableHeader,
   TableBody,
+  TableFooter,
   TableRow,
   TableHead,
   TableCell,
@@ -29,13 +30,90 @@ type PlanetData = {
   nakshatra_lord: string | null
   houses_ruled: number[]
   role: string
+  karaka: string | null
   relation: string
   aspects: number[]
 }
 
+const planetTableOrder = new Map(
+  ["As", "Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"].map((abbr, index) => [abbr, index])
+)
+
 type ApiChart = {
   planets: PlanetData[]
   signs_by_house: Record<number, number>
+  ashtakavarga?: AshtakavargaData
+}
+
+type BinduScores = {
+  bindus: number[]
+  total: number
+}
+
+type AshtakavargaData = {
+  sign_ids: number[]
+  rows: (BinduScores & { body: string; natal_sign_id: number })[]
+  sav: BinduScores
+}
+
+const zodiacSigns = [
+  "Овен", "Телец", "Близнецы", "Рак", "Лев", "Дева",
+  "Весы", "Скорпион", "Стрелец", "Козерог", "Водолей", "Рыбы",
+]
+
+function AshtakavargaTable({ data }: { data: AshtakavargaData }) {
+  return (
+    <section className="mt-10" aria-labelledby="ashtakavarga-heading">
+      <h2 id="ashtakavarga-heading" className="mb-4 text-center text-xl font-semibold">
+        Аштакаварга (D1)
+      </h2>
+      <Table aria-labelledby="ashtakavarga-heading" className="tabular-nums">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Планета</TableHead>
+            {data.sign_ids.map((signId) => (
+              <TableHead key={signId} scope="col" className="text-center">
+                {zodiacSigns[signId - 1]}
+              </TableHead>
+            ))}
+            <TableHead scope="col" className="text-center">Итого</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.rows.map((row) => (
+            <TableRow key={row.body}>
+              <TableHead scope="row">{row.body}</TableHead>
+              {data.sign_ids.map((signId, index) => {
+                const isNatalSign = signId === row.natal_sign_id
+
+                return (
+                  <TableCell
+                    key={signId}
+                    className={isNatalSign
+                      ? "bg-sky-100 text-center font-semibold text-sky-900 dark:bg-sky-900/50 dark:text-sky-100"
+                      : "text-center"}
+                  >
+                    {row.bindus[index]}
+                    {isNatalSign && <span className="sr-only"> (натальный знак)</span>}
+                  </TableCell>
+                )
+              })}
+              <TableCell className="text-center font-semibold">{row.total}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableHead scope="row">SAV</TableHead>
+            {data.sign_ids.map((signId, index) => (
+              <TableCell key={signId} className="text-center">{data.sav.bindus[index]}</TableCell>
+            ))}
+            <TableCell className="text-center font-semibold">{data.sav.total}</TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>
+    </section>
+  )
 }
 
 function chartLabel(key: string) {
@@ -152,6 +230,11 @@ export default function ChartPage() {
   }
 
   const activeChart = data[selectedChart]
+  const tablePlanets = [...activeChart.planets].sort((a, b) => (
+    (planetTableOrder.get(a.abbr) ?? planetTableOrder.size) -
+    (planetTableOrder.get(b.abbr) ?? planetTableOrder.size)
+  ))
+  const hasNakshatras = activeChart.planets.some((planet) => Boolean(planet.nakshatra))
   const chartKeys = Object.keys(data).sort((a, b) => chartOrder(a) - chartOrder(b))
   const chartName = chartLabel(selectedChart)
 
@@ -189,33 +272,45 @@ export default function ChartPage() {
         )}
       </div>
 
+      {chartStyle === "north" && (
+        <p className="mt-3 text-center text-sm text-muted-foreground">
+          Перетащите дом в верхний ромб, чтобы сделать его первым.
+        </p>
+      )}
       <h2 className="mb-4 mt-10 text-center text-xl font-semibold">{chartName}</h2>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Планета</TableHead>
             <TableHead>Знак</TableHead>
+            {hasNakshatras && <TableHead>Накшатра</TableHead>}
             <TableHead>Градус</TableHead>
             <TableHead>Дом</TableHead>
             <TableHead>Управитель</TableHead>
             <TableHead>Управляет домами</TableHead>
             <TableHead>Роль</TableHead>
+            <TableHead>Карака</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {activeChart.planets.map((planet) => (
+          {tablePlanets.map((planet) => (
             <TableRow key={planet.abbr}>
               <TableCell><PlanetName planet={planet} /></TableCell>
               <TableCell>{planet.sign}</TableCell>
+              {hasNakshatras && <TableCell>{planet.nakshatra || "-"}</TableCell>}
               <TableCell>{planet.degree}</TableCell>
               <TableCell>{planet.house}</TableCell>
               <TableCell>{planet.sign_lord}</TableCell>
               <TableCell>{planet.houses_ruled.join(", ") || "-"}</TableCell>
               <TableCell>{planet.role || "-"}</TableCell>
+              <TableCell>{planet.karaka || "-"}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      {selectedChart === "rasi" && activeChart.ashtakavarga && (
+        <AshtakavargaTable data={activeChart.ashtakavarga} />
+      )}
     </div>
   )
 }

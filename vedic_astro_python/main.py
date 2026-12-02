@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-from AstroChart import AstroChart, divisional_chart_functions
+from AstroChart import AstroChart, divisional_chart_functions, sign_order
+from ashtakavarga import calculate_ashtakavarga
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 import pandas as pd
 
-def build_api_response(astroChart: object, charts: dict[str, pd.DataFrame], ayanamsa: str = "Lahiri") -> dict:
+def build_api_response(astroChart: AstroChart, charts: dict[str, pd.DataFrame], ayanamsa: str = "Lahiri") -> dict:
     """
     Формирует финальный JSON-ready ответ API.
     charts: словарь DataFrame'ов, например {"rasi": df_rasi, "navamsa": df_navamsa}
@@ -19,6 +20,7 @@ def build_api_response(astroChart: object, charts: dict[str, pd.DataFrame], ayan
         }
     }
 
+    karakas = astroChart.build_chara_karakas()
     for chart_name, df in charts.items():
         # Преобразуем DataFrame в список словарей
         planet_list = []
@@ -31,6 +33,7 @@ def build_api_response(astroChart: object, charts: dict[str, pd.DataFrame], ayan
                 "house": row.get("Дом"),
                 "aspects": row.get("Аспекты"),
                 "role": row.get("Роль"),
+                "karaka": karakas.get(row.get("Планета")),
                 "relation": row.get("Отношение"),
                 "is_retrograde": bool(row.get("Ретроградность")),
                 "nakshatra": row.get("Накшатра"),
@@ -86,7 +89,13 @@ def calculate(data: BirthData):
                 charts[f"d{division}"] = astroChart.build_divisional_chart(rasi_chart, division)
 
         charts["moon"] = astroChart.build_moon_chart(rasi_chart)
-        return build_api_response(astroChart, charts, ayanamsa="Lahiri")
+        response = build_api_response(astroChart, charts, ayanamsa="Lahiri")
+        sign_by_body = {
+            body: sign_order[sign]
+            for body, sign in rasi_chart[["Планета", "Знак"]].itertuples(index=False, name=None)
+        }
+        response["charts"]["rasi"]["ashtakavarga"] = calculate_ashtakavarga(sign_by_body)
+        return response
 
     except Exception as e:
         return {"error": str(e)}

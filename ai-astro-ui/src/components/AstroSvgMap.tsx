@@ -24,7 +24,7 @@ type Props = {
 export default function AstroSvgMap({ planets, signsByHouse }: Props) {
   const [highlightedHouses, setHighlightedHouses] = useState<number[]>([]);
   
-	const sortDirectionByHouse = {
+	const sortDirectionByHouse: Record<number, string> = {
 	  1: "desc",
 	  2: "desc",
 	  3: "asc",
@@ -66,7 +66,7 @@ export default function AstroSvgMap({ planets, signsByHouse }: Props) {
     });
   });
 
-  const handlePlanetClick = (abbr: string, houses: number[]) => {
+  const handlePlanetClick = (houses: number[]) => {
     const alreadySelected =
       houses.length > 0 &&
       houses.every((h) => highlightedHouses.includes(h)) &&
@@ -102,7 +102,7 @@ export default function AstroSvgMap({ planets, signsByHouse }: Props) {
 				fontWeight={p.abbr === "As" ? "bold" : "normal"}
 				fill={p.abbr === "As" ? "var(--chart-ascendant)" : "currentColor"}
 				style={{ cursor: ["Ra", "Ke", "As"].includes(p.abbr) ? "default" : "pointer" }}
-				onClick={() => handlePlanetClick(p.abbr, p.houses_ruled)}
+				onClick={() => handlePlanetClick(p.houses_ruled)}
 			  >
 				{p.abbr}
 				{p.is_retrograde && (
@@ -136,7 +136,7 @@ export default function AstroSvgMap({ planets, signsByHouse }: Props) {
 				fontWeight={p.abbr === "As" ? "bold" : "normal"}
 				fill={p.abbr === "As" ? "var(--chart-ascendant)" : "currentColor"}
 				style={{ cursor: ["Ra", "Ke", "As"].includes(p.abbr) ? "default" : "pointer" }}
-				onClick={() => handlePlanetClick(p.abbr, p.houses_ruled)}
+				onClick={() => handlePlanetClick(p.houses_ruled)}
 			  >
 				{p.abbr}
 				{p.is_retrograde && (
@@ -295,7 +295,7 @@ export default function AstroSvgMap({ planets, signsByHouse }: Props) {
     );
   };
 
-  const maybeGlow = (house: number, shape: React.ReactElement) => {
+  const maybeGlow = (house: number, shape: React.ReactElement<React.SVGProps<SVGElement>>) => {
     const shouldGlow = highlightedHouses.includes(house);
     return React.cloneElement(shape, {
       filter: shouldGlow ? "url(#glow)" : undefined,
